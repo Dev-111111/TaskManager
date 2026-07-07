@@ -1,7 +1,9 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using TaskManager.Data;
 using TaskManager.Models;
+using TaskManager.ViewModels;
 
 namespace TaskManager.Controllers
 {
@@ -20,7 +22,9 @@ namespace TaskManager.Controllers
         public async Task<IActionResult> Index()
         {
             // Fetch all tasks from the database asynchronously
-            var tasks = await _context.TodoTasks.ToListAsync();
+            var tasks = await _context.TodoTasks
+                                .Include(t => t.Category)
+                                .ToListAsync();
 
             // Pass the data (the Model) to the View
             return View(tasks);
@@ -31,7 +35,14 @@ namespace TaskManager.Controllers
         // ---------------------------------------------------
         public IActionResult Create()
         {
-            return View();
+            var viewModel = new TodoTaskFormViewModel
+            {
+                TodoTask = new TodoTask(),
+                // Convert categories from DB into a SelectList for the dropdown
+                Categories = new SelectList(_context.Categories, "Id", "Name")
+            };
+
+            return View(viewModel);
         }
 
         // ---------------------------------------------------
@@ -39,21 +50,25 @@ namespace TaskManager.Controllers
         // ---------------------------------------------------
         [HttpPost] // This tells ASP.NET to only route POST requests here
         [ValidateAntiForgeryToken] // Security measure against cross-site request forgery
-        public async Task<IActionResult> Create(TodoTask task)
+        public async Task<IActionResult> Create(TodoTaskFormViewModel viewModel)
         {
             // ModelState.IsValid checks if the submitted data matches our 
             // validation rules (e.g., [Required] on the Title property)
             if (ModelState.IsValid)
             {
-                _context.Add(task); // Stages the insert
+                _context.TodoTasks.Add(viewModel.TodoTask); // Stages the insert
                 await _context.SaveChangesAsync(); // Executes the SQL INSERT
 
                 // Redirect back to the list of tasks
                 return RedirectToAction(nameof(Index));
             }
 
+            // GOTCHA: If validation failed, we must repopulate the dropdown 
+            // before sending the ViewModel back to the View!
+            viewModel.Categories = new SelectList(_context.Categories, "Id", "Name");
+
             // If validation failed, return the form so the user can fix errors
-            return View(task);
+            return View(viewModel);
         }
 
         // ---------------------------------------------------
@@ -67,7 +82,15 @@ namespace TaskManager.Controllers
             var task = await _context.TodoTasks.FindAsync(id);
             if (task == null) return NotFound();
 
-            return View(task); // Pass the task to the Edit view
+            // 2. Populate the ViewModel
+            var viewModel = new TodoTaskFormViewModel
+            {
+                TodoTask = task,
+                // The 4th parameter pre-selects the task's current category in the dropdown
+                Categories = new SelectList(_context.Categories, "Id", "Name", task.CategoryId)
+            };
+
+            return View(viewModel); // Pass the task to the Edit view
         }
 
         // ---------------------------------------------------
@@ -75,20 +98,46 @@ namespace TaskManager.Controllers
         // ---------------------------------------------------
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, TodoTask task)
+        public async Task<IActionResult> Edit(int id, TodoTaskFormViewModel viewModel)
         {
-            // Security check to ensure the ID in the URL matches the hidden ID in the form
-            if (id != task.Id) return NotFound();
+            // Security check: ensure the URL ID matches the hidden field ID
+            if (id != viewModel.TodoTask.Id)
+            {
+                return NotFound();
+            }
 
             if (ModelState.IsValid)
             {
-                // Tell EF Core this entity has been modified
-                _context.Update(task);
-                await _context.SaveChangesAsync(); // Generate and run the SQL UPDATE
-
+                try
+                {
+                    // Tell EF Core this entity has been modified
+                    _context.Update(viewModel.TodoTask);
+                    await _context.SaveChangesAsync();
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    if (!TodoTaskExists(viewModel.TodoTask.Id))
+                    {
+                        return NotFound();
+                    }
+                    else
+                    {
+                        throw;
+                    }
+                }
                 return RedirectToAction(nameof(Index));
             }
-            return View(task);
+
+            // GOTCHA: Validation failed. Repopulate the dropdown before returning the view!
+            viewModel.Categories = new SelectList(_context.Categories, "Id", "Name", viewModel.TodoTask.CategoryId);
+
+            return View(viewModel);
+        }
+
+        // Helper method used in the catch block above (standard MVC pattern)
+        private bool TodoTaskExists(int id)
+        {
+            return _context.TodoTasks.Any(e => e.Id == id);
         }
 
         // ---------------------------------------------------

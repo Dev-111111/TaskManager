@@ -1,37 +1,61 @@
-﻿@model TaskManager.Models.TodoTask
+﻿@model TaskManager.ViewModels.TodoTaskFormViewModel
+
 @{
     ViewData["Title"] = "Create";
 }
 
 <h2>Create a New Task</h2>
+<h4>Add a New Todo</h4>
 <hr />
 
 <div class="row">
     <div class="col-md-4">
         <form asp-action="Create">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
 
+            <!-- Title Input -->
             <div class="form-group mb-3">
-                <label asp-for="Title" class="control-label"></label>
-                <input asp-for="Title" class="form-control" />
-                <span asp-validation-for="Title" class="text-danger"></span>
+                <label asp-for="TodoTask.Title" class="control-label"></label>
+                <input asp-for="TodoTask.Title" class="form-control" />
+                <span asp-validation-for="TodoTask.Title" class="text-danger"></span>
             </div>
 
+            <!-- Category Dropdown (You got this exactly right!) -->
             <div class="form-group mb-3">
-                <label asp-for="Description" class="control-label"></label>
-                <textarea asp-for="Description" class="form-control"></textarea>
+                <label asp-for="TodoTask.CategoryId" class="control-label">Category</label>
+                <select asp-for="TodoTask.CategoryId" asp-items="Model.Categories" class="form-select">
+                    <option value="">-- Select a Category --</option>
+                </select>
+                <span asp-validation-for="TodoTask.CategoryId" class="text-danger"></span>
             </div>
 
-            <div class="form-group form-check mb-3">
-                <label class="form-check-label">
-                    <input class="form-check-input" asp-for="IsCompleted" />
+            <!-- Description Textarea -->
+            <div class="form-group mb-3">
+                <label asp-for="TodoTask.Description" class="control-label"></label>
+                <textarea asp-for="TodoTask.Description" class="form-control" rows="3"></textarea>
+                <span asp-validation-for="TodoTask.Description" class="text-danger"></span>
+            </div>
+
+            <!-- Completed Checkbox -->
+            <div class="form-group form-check mb-4">
+                <input class="form-check-input" asp-for="TodoTask.IsCompleted" />
+                <label class="form-check-label" asp-for="TodoTask.IsCompleted">
                     Mark as Completed
                 </label>
             </div>
 
+            <!-- Form Actions -->
             <div class="form-group">
                 <input type="submit" value="Save Task" class="btn btn-success" />
-                <a asp-action="Index" class="btn btn-secondary">Back to List</a>
+                <a asp-action="Index" class="btn btn-secondary ms-2">Back to List</a>
             </div>
         </form>
     </div>
 </div>
+
+@section Scripts 
+{
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+     }
+}

@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace TaskManager.Models
 {
@@ -16,5 +17,12 @@ namespace TaskManager.Models
         public bool IsCompleted { get; set; } = false;
 
         public DateTime CreatedDate { get; set; } = DateTime.Now;
+
+        // Foreign Key
+        public int CategoryId { get; set; }
+
+        // Navigation Property: A task belongs to one category
+        [ForeignKey("CategoryId")]
+        public Category Category { get; set; }
     }
 }

@@ -12,5 +12,6 @@ namespace TaskManager.Data
 
         // This DbSet represents the physical table in your database
         public DbSet<TodoTask> TodoTasks { get; set; }
+        public DbSet<Category> Categories { get; set; }
     }
 }
