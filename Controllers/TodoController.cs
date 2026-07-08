@@ -1,12 +1,16 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization; // Added for Identity
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims; // Added to get the User ID
 using TaskManager.Data;
 using TaskManager.Models;
 using TaskManager.ViewModels;
 
 namespace TaskManager.Controllers
 {
+    // 1. Lock down the entire controller so only logged-in users can access it
+    [Authorize]
     public class TodoController : Controller
     {
         private readonly ApplicationDbContext _context;
@@ -16,58 +20,68 @@ namespace TaskManager.Controllers
             _context = context;
         }
 
+        // Helper method to get the current logged-in user's ID
+        private string GetCurrentUserId()
+        {
+            return User.FindFirstValue(ClaimTypes.NameIdentifier);
+        }
+
         // ---------------------------------------------------
         // READ: GET /Todo/Index
         // ---------------------------------------------------
         public async Task<IActionResult> Index()
         {
-            // Fetch all tasks from the database asynchronously
+            var userId = GetCurrentUserId();
+
+            // 2. Filter: Only fetch tasks belonging to the current user
             var tasks = await _context.TodoTasks
                                 .Include(t => t.Category)
+                                .Where(t => t.UserId == userId)
                                 .ToListAsync();
 
-            // Pass the data (the Model) to the View
             return View(tasks);
         }
 
         // ---------------------------------------------------
-        // CREATE: GET /Todo/Create (Shows the empty form)
+        // CREATE: GET /Todo/Create
         // ---------------------------------------------------
         public IActionResult Create()
         {
+            var userId = GetCurrentUserId();
+
             var viewModel = new TodoTaskFormViewModel
             {
                 TodoTask = new TodoTask(),
-                // Convert categories from DB into a SelectList for the dropdown
-                Categories = new SelectList(_context.Categories, "Id", "Name")
+                // FILTER APPLIED: Only grab categories belonging to this user
+                Categories = new SelectList(_context.Categories.Where(c => c.UserId == userId), "Id", "Name")
             };
 
             return View(viewModel);
         }
 
         // ---------------------------------------------------
-        // CREATE: POST /Todo/Create (Handles the form submission)
+        // CREATE: POST /Todo/Create
         // ---------------------------------------------------
-        [HttpPost] // This tells ASP.NET to only route POST requests here
-        [ValidateAntiForgeryToken] // Security measure against cross-site request forgery
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(TodoTaskFormViewModel viewModel)
         {
-            // ModelState.IsValid checks if the submitted data matches our 
-            // validation rules (e.g., [Required] on the Title property)
+            var userId = GetCurrentUserId();
+
             if (ModelState.IsValid)
             {
-                _context.TodoTasks.Add(viewModel.TodoTask); // Stages the insert
-                await _context.SaveChangesAsync(); // Executes the SQL INSERT
+                // 3. Security: Explicitly set the UserId to the logged-in user
+                // This prevents users from trying to assign tasks to someone else via HTML tampering
+                viewModel.TodoTask.UserId = userId;
 
-                // Redirect back to the list of tasks
+                _context.TodoTasks.Add(viewModel.TodoTask);
+                await _context.SaveChangesAsync();
+
                 return RedirectToAction(nameof(Index));
             }
 
-            // GOTCHA: If validation failed, we must repopulate the dropdown 
-            // before sending the ViewModel back to the View!
-            viewModel.Categories = new SelectList(_context.Categories, "Id", "Name");
-
-            // If validation failed, return the form so the user can fix errors
+            // FILTER APPLIED: Repopulate dropdown with ONLY this user's categories on validation failure
+            viewModel.Categories = new SelectList(_context.Categories.Where(c => c.UserId == userId), "Id", "Name");
             return View(viewModel);
         }
 
@@ -78,19 +92,21 @@ namespace TaskManager.Controllers
         {
             if (id == null) return NotFound();
 
-            // Find the specific task in the database
-            var task = await _context.TodoTasks.FindAsync(id);
+            var userId = GetCurrentUserId();
+
+            // 4. Security: Ensure the task exists AND belongs to the user
+            var task = await _context.TodoTasks
+                .FirstOrDefaultAsync(t => t.Id == id && t.UserId == userId);
+
             if (task == null) return NotFound();
 
-            // 2. Populate the ViewModel
             var viewModel = new TodoTaskFormViewModel
             {
                 TodoTask = task,
-                // The 4th parameter pre-selects the task's current category in the dropdown
-                Categories = new SelectList(_context.Categories, "Id", "Name", task.CategoryId)
+                Categories = new SelectList(_context.Categories.Where(c => c.UserId ==userId), "Id", "Name", task.CategoryId)
             };
 
-            return View(viewModel); // Pass the task to the Edit view
+            return View(viewModel);
         }
 
         // ---------------------------------------------------
@@ -100,17 +116,16 @@ namespace TaskManager.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, TodoTaskFormViewModel viewModel)
         {
-            // Security check: ensure the URL ID matches the hidden field ID
-            if (id != viewModel.TodoTask.Id)
-            {
-                return NotFound();
-            }
+            if (id != viewModel.TodoTask.Id) return NotFound();
+
+            // 5. Re-assign the UserId to ensure it wasn't tampered with in the form submission
+            var userId = GetCurrentUserId();
+            viewModel.TodoTask.UserId = userId;
 
             if (ModelState.IsValid)
             {
                 try
                 {
-                    // Tell EF Core this entity has been modified
                     _context.Update(viewModel.TodoTask);
                     await _context.SaveChangesAsync();
                 }
@@ -128,27 +143,30 @@ namespace TaskManager.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            // GOTCHA: Validation failed. Repopulate the dropdown before returning the view!
-            viewModel.Categories = new SelectList(_context.Categories, "Id", "Name", viewModel.TodoTask.CategoryId);
-
+            viewModel.Categories = new SelectList(_context.Categories.Where(c => c.UserId == userId), "Id", "Name", viewModel.TodoTask.CategoryId);
             return View(viewModel);
         }
 
-        // Helper method used in the catch block above (standard MVC pattern)
         private bool TodoTaskExists(int id)
         {
-            return _context.TodoTasks.Any(e => e.Id == id);
+            var userId = GetCurrentUserId();
+            // Ensure existence check also respects user boundaries
+            return _context.TodoTasks.Any(e => e.Id == id && e.UserId == userId);
         }
 
         // ---------------------------------------------------
-        // DELETE: GET /Todo/Delete/5 (Shows confirmation page)
+        // DELETE: GET /Todo/Delete/5
         // ---------------------------------------------------
         public async Task<IActionResult> Delete(int? id)
         {
             if (id == null) return NotFound();
 
-            // FirstOrDefaultAsync is great for finding an item and returning null if not found
-            var task = await _context.TodoTasks.FirstOrDefaultAsync(m => m.Id == id);
+            var userId = GetCurrentUserId();
+
+            // 6. Security: Ensure the user isn't trying to view the delete page for someone else's task
+            var task = await _context.TodoTasks
+                .Include(t => t.Category) // Optional: helpful if you want to display the category name on the delete confirmation page
+                .FirstOrDefaultAsync(m => m.Id == id && m.UserId == userId);
 
             if (task == null) return NotFound();
 
@@ -156,17 +174,21 @@ namespace TaskManager.Controllers
         }
 
         // ---------------------------------------------------
-        // DELETE: POST /Todo/Delete/5 (Performs the actual delete)
+        // DELETE: POST /Todo/Delete/5
         // ---------------------------------------------------
-        [HttpPost, ActionName("Delete")] // ActionName allows the URL to be /Todo/Delete but the C# method to be named differently
+        [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
-            var task = await _context.TodoTasks.FindAsync(id);
+            var userId = GetCurrentUserId();
+
+            // 7. Security: Verify ownership one last time before deleting
+            var task = await _context.TodoTasks.FirstOrDefaultAsync(t => t.Id == id && t.UserId == userId);
+
             if (task != null)
             {
-                _context.TodoTasks.Remove(task); // Stages the delete
-                await _context.SaveChangesAsync(); // Executes the SQL DELETE
+                _context.TodoTasks.Remove(task);
+                await _context.SaveChangesAsync();
             }
 
             return RedirectToAction(nameof(Index));

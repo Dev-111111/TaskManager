@@ -1,4 +1,6 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace TaskManager.Models
@@ -21,8 +23,17 @@ namespace TaskManager.Models
         // Foreign Key
         public int CategoryId { get; set; }
 
+        [ValidateNever]
         // Navigation Property: A task belongs to one category
         [ForeignKey("CategoryId")]
         public Category Category { get; set; }
+
+        [ValidateNever]
+        // New Relationship: Link to IdentityUser
+        public string UserId { get; set; } = string.Empty;
+
+        [ValidateNever]
+        [ForeignKey("UserId")]
+        public IdentityUser? User { get; set; }
     }
 }

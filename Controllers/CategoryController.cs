@@ -1,10 +1,13 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 using TaskManager.Data; // Adjust if your namespace is different
 using TaskManager.Models;
 
 namespace TaskManager.Controllers
 {
+    [Authorize]
     public class CategoryController : Controller
     {
         private readonly ApplicationDbContext _context;
@@ -14,11 +17,14 @@ namespace TaskManager.Controllers
             _context = context;
         }
 
+        private string GetCurrentUserId() => User.FindFirstValue(ClaimTypes.NameIdentifier);
+
         // GET: Category
         public async Task<IActionResult> Index()
         {
-            // Fetch all categories from the database
-            var categories = await _context.Categories.ToListAsync();
+            var userId = GetCurrentUserId();
+            // Only return this user's categories
+            var categories = await _context.Categories.Where(c => c.UserId == userId).ToListAsync();
             return View(categories);
         }
 
@@ -33,6 +39,9 @@ namespace TaskManager.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(Category category)
         {
+            // Securely stamp the category with the current user's ID
+            category.UserId = GetCurrentUserId();
+
             if (ModelState.IsValid)
             {
                 _context.Categories.Add(category);
@@ -45,9 +54,12 @@ namespace TaskManager.Controllers
         // GET: Category/Delete/5
         public async Task<IActionResult> Delete(int? id)
         {
+            var userId = GetCurrentUserId();
+
             if (id == null) return NotFound();
 
-            var category = await _context.Categories.FindAsync(id);
+            var category = await _context.Categories.FirstOrDefaultAsync(c => c.Id == id && c.UserId == userId); 
+
             if (category == null) return NotFound();
 
             return View(category);
@@ -58,7 +70,10 @@ namespace TaskManager.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
-            var category = await _context.Categories.FindAsync(id);
+            var userId = GetCurrentUserId();
+
+            var category = await _context.Categories.FirstOrDefaultAsync(c => c.Id == id && c.UserId == userId);
+
             if (category != null)
             {
                 _context.Categories.Remove(category);
