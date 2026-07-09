@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TaskManager.Data;
+using TaskManager.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -20,7 +21,11 @@ builder.Services.AddDefaultIdentity<IdentityUser>(options => {
 })
 .AddEntityFrameworkStores<ApplicationDbContext>();
 
+// Add services to the container.
 builder.Services.AddControllersWithViews();
+
+// Register new Service Layer here:
+builder.Services.AddScoped<ITodoService, TodoService>();
 
 builder.Services.AddRazorPages(); // Required if using Identity Default UI
 

@@ -6,6 +6,7 @@ using System.Security.Claims; // Added to get the User ID
 using TaskManager.Data;
 using TaskManager.Models;
 using TaskManager.ViewModels;
+using TaskManager.Services;
 
 namespace TaskManager.Controllers
 {
@@ -14,10 +15,12 @@ namespace TaskManager.Controllers
     public class TodoController : Controller
     {
         private readonly ApplicationDbContext _context;
+        private readonly ITodoService _todoService;
 
-        public TodoController(ApplicationDbContext context)
+        public TodoController(ApplicationDbContext context, ITodoService todoService)
         {
             _context = context;
+            _todoService = todoService;
         }
 
         // Helper method to get the current logged-in user's ID
@@ -34,10 +37,7 @@ namespace TaskManager.Controllers
             var userId = GetCurrentUserId();
 
             // 2. Filter: Only fetch tasks belonging to the current user
-            var tasks = await _context.TodoTasks
-                                .Include(t => t.Category)
-                                .Where(t => t.UserId == userId)
-                                .ToListAsync();
+            var tasks = await _todoService.GetAllTasksAsync(userId);
 
             return View(tasks);
         }
@@ -74,8 +74,7 @@ namespace TaskManager.Controllers
                 // This prevents users from trying to assign tasks to someone else via HTML tampering
                 viewModel.TodoTask.UserId = userId;
 
-                _context.TodoTasks.Add(viewModel.TodoTask);
-                await _context.SaveChangesAsync();
+                await _todoService.CreateTaskAsync(viewModel.TodoTask);
 
                 return RedirectToAction(nameof(Index));
             }
@@ -95,8 +94,7 @@ namespace TaskManager.Controllers
             var userId = GetCurrentUserId();
 
             // 4. Security: Ensure the task exists AND belongs to the user
-            var task = await _context.TodoTasks
-                .FirstOrDefaultAsync(t => t.Id == id && t.UserId == userId);
+            var task = await _todoService.GetTaskByIdAsync(id.Value, userId);
 
             if (task == null) return NotFound();
 
@@ -126,12 +124,11 @@ namespace TaskManager.Controllers
             {
                 try
                 {
-                    _context.Update(viewModel.TodoTask);
-                    await _context.SaveChangesAsync();
+                    await _todoService.UpdateTaskAsync(viewModel.TodoTask);
                 }
                 catch (DbUpdateConcurrencyException)
                 {
-                    if (!TodoTaskExists(viewModel.TodoTask.Id))
+                    if (!await TodoTaskExists(viewModel.TodoTask.Id))
                     {
                         return NotFound();
                     }
@@ -147,11 +144,11 @@ namespace TaskManager.Controllers
             return View(viewModel);
         }
 
-        private bool TodoTaskExists(int id)
+        private async Task<bool> TodoTaskExists(int id)
         {
             var userId = GetCurrentUserId();
             // Ensure existence check also respects user boundaries
-            return _context.TodoTasks.Any(e => e.Id == id && e.UserId == userId);
+            return await _todoService.TaskExistsAsync(id, userId);
         }
 
         // ---------------------------------------------------
@@ -163,10 +160,7 @@ namespace TaskManager.Controllers
 
             var userId = GetCurrentUserId();
 
-            // 6. Security: Ensure the user isn't trying to view the delete page for someone else's task
-            var task = await _context.TodoTasks
-                .Include(t => t.Category) // Optional: helpful if you want to display the category name on the delete confirmation page
-                .FirstOrDefaultAsync(m => m.Id == id && m.UserId == userId);
+            var task = await _todoService.GetTaskByIdAsync(id.Value, userId);
 
             if (task == null) return NotFound();
 
@@ -181,15 +175,8 @@ namespace TaskManager.Controllers
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
             var userId = GetCurrentUserId();
-
-            // 7. Security: Verify ownership one last time before deleting
-            var task = await _context.TodoTasks.FirstOrDefaultAsync(t => t.Id == id && t.UserId == userId);
-
-            if (task != null)
-            {
-                _context.TodoTasks.Remove(task);
-                await _context.SaveChangesAsync();
-            }
+            
+            await _todoService.DeleteTaskAsync(id, userId);
 
             return RedirectToAction(nameof(Index));
         }
