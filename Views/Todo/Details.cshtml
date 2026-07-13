@@ -1,0 +1,32 @@
+﻿@model TaskManager.Models.TodoTask
+@{
+    ViewData["Title"] = "Task Detail";
+}
+
+<h2>Task Details</h2>
+
+<table class="table">
+    <thead>
+        <tr>
+            <th>Title</th>
+            <th>Category</th>
+            <th>Description</th>
+            <th>Completed?</th>
+            <th>Date Added</th>
+        </tr>
+    </thead>
+    <tbody>
+            <tr>
+                <td>@Model.Title</td>
+                <td>@Model.Category?.Name</td>
+                <td>@Model.Description</td>
+                <td>
+                <input type="checkbox" checked="@Model.IsCompleted" disabled />
+                </td>
+                <td>@Model.CreatedDate.ToShortDateString()</td>
+            </tr>
+    </tbody>
+</table>
+<p><a asp-action="Index" asp-route-id="Model.Id" class="btn btn-sm btn-info">Back to tasks</a></p>
+
+    

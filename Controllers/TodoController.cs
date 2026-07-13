@@ -14,13 +14,13 @@ namespace TaskManager.Controllers
     [Authorize]
     public class TodoController : Controller
     {
-        private readonly ApplicationDbContext _context;
         private readonly ITodoService _todoService;
+        private readonly ICategoryService _categoryService;
 
-        public TodoController(ApplicationDbContext context, ITodoService todoService)
+        public TodoController(ITodoService todoService, ICategoryService categoryService)
         {
-            _context = context;
             _todoService = todoService;
+            _categoryService = categoryService;
         }
 
         // Helper method to get the current logged-in user's ID
@@ -45,15 +45,16 @@ namespace TaskManager.Controllers
         // ---------------------------------------------------
         // CREATE: GET /Todo/Create
         // ---------------------------------------------------
-        public IActionResult Create()
+        public async Task<IActionResult> Create()
         {
             var userId = GetCurrentUserId();
+            var categories = await _categoryService.GetAllCategoriesAsync(userId);
 
             var viewModel = new TodoTaskFormViewModel
             {
                 TodoTask = new TodoTask(),
                 // FILTER APPLIED: Only grab categories belonging to this user
-                Categories = new SelectList(_context.Categories.Where(c => c.UserId == userId), "Id", "Name")
+                Categories = new SelectList(categories, "Id", "Name")
             };
 
             return View(viewModel);
@@ -67,6 +68,7 @@ namespace TaskManager.Controllers
         public async Task<IActionResult> Create(TodoTaskFormViewModel viewModel)
         {
             var userId = GetCurrentUserId();
+            var categories = await _categoryService.GetAllCategoriesAsync(userId);
 
             if (ModelState.IsValid)
             {
@@ -80,7 +82,7 @@ namespace TaskManager.Controllers
             }
 
             // FILTER APPLIED: Repopulate dropdown with ONLY this user's categories on validation failure
-            viewModel.Categories = new SelectList(_context.Categories.Where(c => c.UserId == userId), "Id", "Name");
+            viewModel.Categories = new SelectList(categories, "Id", "Name");
             return View(viewModel);
         }
 
@@ -92,6 +94,7 @@ namespace TaskManager.Controllers
             if (id == null) return NotFound();
 
             var userId = GetCurrentUserId();
+            var categories = await _categoryService.GetAllCategoriesAsync(userId);
 
             // 4. Security: Ensure the task exists AND belongs to the user
             var task = await _todoService.GetTaskByIdAsync(id.Value, userId);
@@ -101,7 +104,7 @@ namespace TaskManager.Controllers
             var viewModel = new TodoTaskFormViewModel
             {
                 TodoTask = task,
-                Categories = new SelectList(_context.Categories.Where(c => c.UserId ==userId), "Id", "Name", task.CategoryId)
+                Categories = new SelectList(categories, "Id", "Name", task.CategoryId)
             };
 
             return View(viewModel);
@@ -118,6 +121,7 @@ namespace TaskManager.Controllers
 
             // 5. Re-assign the UserId to ensure it wasn't tampered with in the form submission
             var userId = GetCurrentUserId();
+            var categories = await _categoryService.GetAllCategoriesAsync(userId);
             viewModel.TodoTask.UserId = userId;
 
             if (ModelState.IsValid)
@@ -140,7 +144,7 @@ namespace TaskManager.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            viewModel.Categories = new SelectList(_context.Categories.Where(c => c.UserId == userId), "Id", "Name", viewModel.TodoTask.CategoryId);
+            viewModel.Categories = new SelectList(categories, "Id", "Name", viewModel.TodoTask.CategoryId);
             return View(viewModel);
         }
 
@@ -179,6 +183,16 @@ namespace TaskManager.Controllers
             await _todoService.DeleteTaskAsync(id, userId);
 
             return RedirectToAction(nameof(Index));
+        }
+
+        public async Task<IActionResult> Details(int id)
+        {
+            var userId = GetCurrentUserId();
+
+            // 2. Filter: Only fetch tasks belonging to the current user
+            var tasks = await _todoService.GetTaskByIdAsync(id, userId);
+
+            return View(tasks);
         }
     }
 }

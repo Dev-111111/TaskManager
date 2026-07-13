@@ -26,6 +26,7 @@ builder.Services.AddControllersWithViews();
 
 // Register new Service Layer here:
 builder.Services.AddScoped<ITodoService, TodoService>();
+builder.Services.AddScoped<ICategoryService, CategoryService>();
 
 builder.Services.AddRazorPages(); // Required if using Identity Default UI
 

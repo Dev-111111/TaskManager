@@ -1,6 +1,4 @@
-﻿using System.Collections.Generic;
-using System.Threading.Tasks;
-using TaskManager.Models; 
+﻿using TaskManager.Models; 
 
 namespace TaskManager.Services
 {

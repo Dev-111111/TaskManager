@@ -4,17 +4,18 @@ using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using TaskManager.Data; // Adjust if your namespace is different
 using TaskManager.Models;
+using TaskManager.Services;
 
 namespace TaskManager.Controllers
 {
     [Authorize]
     public class CategoryController : Controller
     {
-        private readonly ApplicationDbContext _context;
+        private readonly ICategoryService _categoryService;
 
-        public CategoryController(ApplicationDbContext context)
+        public CategoryController(ICategoryService categoryService)
         {
-            _context = context;
+            _categoryService = categoryService;
         }
 
         private string GetCurrentUserId() => User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -24,7 +25,7 @@ namespace TaskManager.Controllers
         {
             var userId = GetCurrentUserId();
             // Only return this user's categories
-            var categories = await _context.Categories.Where(c => c.UserId == userId).ToListAsync();
+            var categories = await _categoryService.GetAllCategoriesAsync(userId);
             return View(categories);
         }
 
@@ -44,8 +45,7 @@ namespace TaskManager.Controllers
 
             if (ModelState.IsValid)
             {
-                _context.Categories.Add(category);
-                await _context.SaveChangesAsync();
+                await _categoryService.CreateCategoryAsync(category);
                 return RedirectToAction(nameof(Index));
             }
             return View(category);
@@ -58,7 +58,7 @@ namespace TaskManager.Controllers
 
             if (id == null) return NotFound();
 
-            var category = await _context.Categories.FirstOrDefaultAsync(c => c.Id == id && c.UserId == userId); 
+            var category = await _categoryService.GetCategoryByIdAsync(id.Value, userId); 
 
             if (category == null) return NotFound();
 
@@ -72,13 +72,8 @@ namespace TaskManager.Controllers
         {
             var userId = GetCurrentUserId();
 
-            var category = await _context.Categories.FirstOrDefaultAsync(c => c.Id == id && c.UserId == userId);
+            await _categoryService.DeleteCategoryAsync(id, userId);
 
-            if (category != null)
-            {
-                _context.Categories.Remove(category);
-                await _context.SaveChangesAsync();
-            }
             return RedirectToAction(nameof(Index));
         }
     }
