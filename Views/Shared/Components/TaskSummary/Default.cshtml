@@ -1,0 +1,27 @@
+﻿@model TaskManager.ViewModels.TaskSummaryViewModel
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-primary text-white">
+        <h5 class="mb-0">Task Overview</h5>
+    </div>
+    <div class="card-body">
+        <div class="row text-center">
+            <div class="col-3">
+                <h3 class="text-secondary">@Model.TotalTasks</h3>
+                <small>Total</small>
+            </div>
+            <div class="col-3">
+                <h3 class="text-success">@Model.CompletedTasks</h3>
+                <small>Completed</small>
+            </div>
+            <div class="col-3">
+                <h3 class="text-warning">@Model.PendingTasks</h3>
+                <small>Pending</small>
+            </div>
+            <div class="col-3">
+                <h3 class="text-danger">@Model.OverdueTasks</h3>
+                <small>Overdue</small>
+            </div>
+        </div>
+    </div>
+</div>

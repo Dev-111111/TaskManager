@@ -23,21 +23,13 @@ namespace TaskManager.Controllers
             _categoryService = categoryService;
         }
 
-        // Helper method to get the current logged-in user's ID
-        private string GetCurrentUserId()
-        {
-            return User.FindFirstValue(ClaimTypes.NameIdentifier);
-        }
-
         // ---------------------------------------------------
         // READ: GET /Todo/Index
         // ---------------------------------------------------
         public async Task<IActionResult> Index()
         {
-            var userId = GetCurrentUserId();
-
             // 2. Filter: Only fetch tasks belonging to the current user
-            var tasks = await _todoService.GetAllTasksAsync(userId);
+            var tasks = await _todoService.GetAllTasksAsync();
 
             return View(tasks);
         }
@@ -47,8 +39,7 @@ namespace TaskManager.Controllers
         // ---------------------------------------------------
         public async Task<IActionResult> Create()
         {
-            var userId = GetCurrentUserId();
-            var categories = await _categoryService.GetAllCategoriesAsync(userId);
+            var categories = await _categoryService.GetAllCategoriesAsync();
 
             var viewModel = new TodoTaskFormViewModel
             {
@@ -67,15 +58,10 @@ namespace TaskManager.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(TodoTaskFormViewModel viewModel)
         {
-            var userId = GetCurrentUserId();
-            var categories = await _categoryService.GetAllCategoriesAsync(userId);
+            var categories = await _categoryService.GetAllCategoriesAsync();
 
             if (ModelState.IsValid)
             {
-                // 3. Security: Explicitly set the UserId to the logged-in user
-                // This prevents users from trying to assign tasks to someone else via HTML tampering
-                viewModel.TodoTask.UserId = userId;
-
                 await _todoService.CreateTaskAsync(viewModel.TodoTask);
 
                 return RedirectToAction(nameof(Index));
@@ -93,11 +79,10 @@ namespace TaskManager.Controllers
         {
             if (id == null) return NotFound();
 
-            var userId = GetCurrentUserId();
-            var categories = await _categoryService.GetAllCategoriesAsync(userId);
+            var categories = await _categoryService.GetAllCategoriesAsync();
 
             // 4. Security: Ensure the task exists AND belongs to the user
-            var task = await _todoService.GetTaskByIdAsync(id.Value, userId);
+            var task = await _todoService.GetTaskByIdAsync(id.Value);
 
             if (task == null) return NotFound();
 
@@ -120,9 +105,7 @@ namespace TaskManager.Controllers
             if (id != viewModel.TodoTask.Id) return NotFound();
 
             // 5. Re-assign the UserId to ensure it wasn't tampered with in the form submission
-            var userId = GetCurrentUserId();
-            var categories = await _categoryService.GetAllCategoriesAsync(userId);
-            viewModel.TodoTask.UserId = userId;
+            var categories = await _categoryService.GetAllCategoriesAsync();
 
             if (ModelState.IsValid)
             {
@@ -150,9 +133,8 @@ namespace TaskManager.Controllers
 
         private async Task<bool> TodoTaskExists(int id)
         {
-            var userId = GetCurrentUserId();
             // Ensure existence check also respects user boundaries
-            return await _todoService.TaskExistsAsync(id, userId);
+            return await _todoService.TaskExistsAsync(id);
         }
 
         // ---------------------------------------------------
@@ -162,9 +144,7 @@ namespace TaskManager.Controllers
         {
             if (id == null) return NotFound();
 
-            var userId = GetCurrentUserId();
-
-            var task = await _todoService.GetTaskByIdAsync(id.Value, userId);
+            var task = await _todoService.GetTaskByIdAsync(id.Value);
 
             if (task == null) return NotFound();
 
@@ -177,20 +157,16 @@ namespace TaskManager.Controllers
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
-        {
-            var userId = GetCurrentUserId();
-            
-            await _todoService.DeleteTaskAsync(id, userId);
+        {            
+            await _todoService.DeleteTaskAsync(id);
 
             return RedirectToAction(nameof(Index));
         }
 
         public async Task<IActionResult> Details(int id)
         {
-            var userId = GetCurrentUserId();
-
             // 2. Filter: Only fetch tasks belonging to the current user
-            var tasks = await _todoService.GetTaskByIdAsync(id, userId);
+            var tasks = await _todoService.GetTaskByIdAsync(id);
 
             return View(tasks);
         }

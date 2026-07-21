@@ -27,6 +27,10 @@ builder.Services.AddControllersWithViews();
 // Register new Service Layer here:
 builder.Services.AddScoped<ITodoService, TodoService>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();
+//Enable HttpContext access across non-controller classes
+builder.Services.AddHttpContextAccessor();
+//Register your user service (Scoped so it matches request lifetime)
+builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 
 builder.Services.AddRazorPages(); // Required if using Identity Default UI
 

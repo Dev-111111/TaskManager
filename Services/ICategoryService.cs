@@ -6,9 +6,9 @@ namespace TaskManager.Services
 {
     public interface ICategoryService
     {
-        Task<IEnumerable<Category>> GetAllCategoriesAsync(string userId);
-        Task<Category?> GetCategoryByIdAsync(int id, string userId);
-        Task DeleteCategoryAsync(int id, string userId);
+        Task<IEnumerable<Category>> GetAllCategoriesAsync();
+        Task<Category?> GetCategoryByIdAsync(int id);
+        Task DeleteCategoryAsync(int id);
         Task CreateCategoryAsync(Category category);
 
     }

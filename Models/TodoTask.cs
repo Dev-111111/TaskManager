@@ -35,5 +35,8 @@ namespace TaskManager.Models
         [ValidateNever]
         [ForeignKey("UserId")]
         public IdentityUser? User { get; set; }
+
+        [Required(ErrorMessage = "Due Date is required")]
+        public DateTime DueDate { get; set; } 
     }
 }

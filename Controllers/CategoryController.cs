@@ -18,14 +18,11 @@ namespace TaskManager.Controllers
             _categoryService = categoryService;
         }
 
-        private string GetCurrentUserId() => User.FindFirstValue(ClaimTypes.NameIdentifier);
-
         // GET: Category
         public async Task<IActionResult> Index()
         {
-            var userId = GetCurrentUserId();
             // Only return this user's categories
-            var categories = await _categoryService.GetAllCategoriesAsync(userId);
+            var categories = await _categoryService.GetAllCategoriesAsync();
             return View(categories);
         }
 
@@ -40,9 +37,6 @@ namespace TaskManager.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(Category category)
         {
-            // Securely stamp the category with the current user's ID
-            category.UserId = GetCurrentUserId();
-
             if (ModelState.IsValid)
             {
                 await _categoryService.CreateCategoryAsync(category);
@@ -54,11 +48,9 @@ namespace TaskManager.Controllers
         // GET: Category/Delete/5
         public async Task<IActionResult> Delete(int? id)
         {
-            var userId = GetCurrentUserId();
-
             if (id == null) return NotFound();
 
-            var category = await _categoryService.GetCategoryByIdAsync(id.Value, userId); 
+            var category = await _categoryService.GetCategoryByIdAsync(id.Value); 
 
             if (category == null) return NotFound();
 
@@ -70,9 +62,7 @@ namespace TaskManager.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
-            var userId = GetCurrentUserId();
-
-            await _categoryService.DeleteCategoryAsync(id, userId);
+            await _categoryService.DeleteCategoryAsync(id);
 
             return RedirectToAction(nameof(Index));
         }

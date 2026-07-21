@@ -1,13 +1,21 @@
 ﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using TaskManager.Models;
+using TaskManager.Services; 
 
 namespace TaskManager.Data
 {
     public class ApplicationDbContext : IdentityDbContext
     {
-        public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options)
-        { 
+        private readonly string? _currentUserId;
+
+        // 1. Inject ICurrentUserService into the constructor
+        public ApplicationDbContext(
+            DbContextOptions<ApplicationDbContext> options,
+            ICurrentUserService currentUserService) : base(options)
+        {
+            // 2. Capture the UserId at the moment the DbContext is created for this HTTP request
+            _currentUserId = currentUserService.GetUserId();
         }
 
         // This DbSet represents the physical table in your database
@@ -26,6 +34,14 @@ namespace TaskManager.Data
                 .WithMany(c => c.TodoTasks)
                 .HasForeignKey(t => t.CategoryId)
                 .OnDelete(DeleteBehavior.Restrict); // This fixes the SQL Server loop error
+
+            // 3. --- NEW: Global Query Filters for Tenant Isolation ---
+            // EF Core will now silently append "WHERE UserId = @currentUserId" to EVERY query
+            builder.Entity<TodoTask>()
+                .HasQueryFilter(t => t.UserId == _currentUserId);
+
+            builder.Entity<Category>()
+                .HasQueryFilter(c => c.UserId == _currentUserId);
         }
     }
 }

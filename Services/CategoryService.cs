@@ -20,9 +20,9 @@ namespace TaskManager.Services
             await _context.SaveChangesAsync();
         }
 
-        public async Task DeleteCategoryAsync(int id, string userId)
+        public async Task DeleteCategoryAsync(int id)
         {
-            var category = await _context.Categories.FirstOrDefaultAsync(c => c.Id == id && c.UserId == userId);
+            var category = await _context.Categories.FirstOrDefaultAsync(c => c.Id == id);
 
             if (category != null)
             {
@@ -31,16 +31,15 @@ namespace TaskManager.Services
             }
         }
 
-        public async Task<IEnumerable<Category>> GetAllCategoriesAsync(string userId)
+        public async Task<IEnumerable<Category>> GetAllCategoriesAsync()
         {
             return await _context.Categories
-                                 .Where(c => c.UserId == userId)
                                  .ToListAsync();
         }
 
-        public async Task<Category?> GetCategoryByIdAsync(int id, string userId)
+        public async Task<Category?> GetCategoryByIdAsync(int id)
         {
-            return await _context.Categories.FirstOrDefaultAsync(c => c.Id == id && c.UserId == userId);
+            return await _context.Categories.FirstOrDefaultAsync(c => c.Id == id);
         }
     }
 }

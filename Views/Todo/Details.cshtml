@@ -13,6 +13,7 @@
             <th>Description</th>
             <th>Completed?</th>
             <th>Date Added</th>
+            <th>Due Date</th>
         </tr>
     </thead>
     <tbody>
@@ -24,6 +25,7 @@
                 <input type="checkbox" checked="@Model.IsCompleted" disabled />
                 </td>
                 <td>@Model.CreatedDate.ToShortDateString()</td>
+                <td>@Model.DueDate.ToShortDateString()</td>
             </tr>
     </tbody>
 </table>
